@@ -1,0 +1,30 @@
+# Deploys the website (Cloudflare Worker in tools/ranking-worker) whenever it changes on main, or by hand from the
+# Actions tab. Needs the repository secret CLOUDFLARE_API_TOKEN (a Cloudflare API token with "Edit Cloudflare Workers"
+# and D1 Edit). Database changes (schema.sql) are never applied from here: those stay a deliberate, manual step.
+name: Deploy website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/ranking-worker/**"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-website
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: e96ec74c9e7a5bd888abbae5bc9ed341
+          workingDirectory: tools/ranking-worker
+          wranglerVersion: "4.169.0"
+          command: deploy
