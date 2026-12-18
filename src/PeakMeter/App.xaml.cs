@@ -32,8 +32,8 @@ public partial class App : Application
     public static string Version { get; } = typeof(App).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "?";
 
     /// <summary>One line shown after an update.</summary>
-    private const string WhatsNew = "Updates klappen jetzt auch, wenn Windows Programme aus dem Temp-Ordner blockiert";
-    private const string WhatsNewEn = "updates now work even when Windows blocks programs in the Temp folder";
+    private const string WhatsNew = "Season 2: neue Dungeons (Submerged Life Temple u. a.), Bosse und Brawler-Skills";
+    private const string WhatsNewEn = "Season 2: new dungeons (Submerged Life Temple and more), bosses and Brawler skills";
 
     /// <summary>Ko-fi page for donations; the tray item and the settings button use it once it is filled in.</summary>
     public const string KofiUrl = "https://ko-fi.com/peakmeter";
