@@ -427,25 +427,30 @@ const GRADE_MIN = 10;
 const GRADE_TIERS = [[99, "M"], [95, "S"], [85, "A"], [65, "B"], [40, "C"], [0, "D"]];
 
 async function gearGrade(env, region, serverId, name, p, stats) {
-  const il = (stats || []).find((s) => s.type === "ItemLevel")?.value;
+  // Season 2 replaced item level with combat power: when the official data has no item level, the grade compares
+  // combat power instead (column and score are picked from this fixed pair, never from request data).
+  const ilv = (stats || []).find((s) => s.type === "ItemLevel")?.value;
+  const byCp = !(ilv > 0);
+  const il = byCp ? Math.round(p?.cp || 0) : ilv;
+  const col = byCp ? "cp" : "il";
   if (!p || !p.cls || !p.level || !(il > 0) || !serverId) return null;
   try {
     await env.DB.prepare(
       `INSERT INTO gear (region, server, name, cls, level, il, cp, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
        ON CONFLICT(region, server, name) DO UPDATE SET cls = excluded.cls, level = excluded.level, il = excluded.il, cp = excluded.cp, at = excluded.at`
-    ).bind(region, serverId, name, p.cls, p.level, il, p.cp || 0, Date.now()).run();
+    ).bind(region, serverId, name, p.cls, p.level, byCp ? 0 : il, p.cp || 0, Date.now()).run();
     const cohort = (lo, hi) => env.DB.prepare(
-      `SELECT COUNT(*) AS n, SUM(CASE WHEN il < ?4 THEN 1 ELSE 0 END) AS below, SUM(CASE WHEN il = ?4 THEN 1 ELSE 0 END) AS same
-       FROM gear WHERE cls = ?1 AND level BETWEEN ?2 AND ?3`
+      `SELECT COUNT(*) AS n, SUM(CASE WHEN ${col} < ?4 THEN 1 ELSE 0 END) AS below, SUM(CASE WHEN ${col} = ?4 THEN 1 ELSE 0 END) AS same
+       FROM gear WHERE cls = ?1 AND level BETWEEN ?2 AND ?3 AND ${col} > 0`
     ).bind(p.cls, lo, hi, il).first();
     let lo = p.level, hi = p.level, r = await cohort(lo, hi);
     if ((r?.n || 0) < GRADE_MIN) { lo = p.level - 3; hi = p.level + 3; r = await cohort(lo, hi); }
     const n = r?.n || 0;
-    if (n < GRADE_MIN) return { n, need: GRADE_MIN, il };
+    if (n < GRADE_MIN) return { n, need: GRADE_MIN, il, metric: col };
     // Among the others (this character counts once in n and once in same): ties count half.
     const pct = ((r.below || 0) + Math.max(0, (r.same || 1) - 1) / 2) / Math.max(1, n - 1) * 100;
     const tier = GRADE_TIERS.find(([min]) => pct >= min)[1];
-    return { tier, pct: Math.round(pct), n, il, lo, hi };
+    return { tier, pct: Math.round(pct), n, il, lo, hi, metric: col };
   } catch {
     return null;
   }
